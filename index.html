@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Peer Advisory Works — Vistage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+  /* ─── Reset ─────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ─── Design tokens — Vistage improved ──────────────────────── */
+  :root {
+    /* Colors */
+    --navy:      #003F5F;   /* dominant — 60% on dark slides */
+    --navy-deep: #002B42;   /* deeper shade for layering */
+    --white:     #FFFFFF;
+    --surface:   #E5EBEF;   /* muted surface */
+    --accent:    #FFD100;   /* gold-yellow — single accent per slide */
+    --teal:      #0079B6;   /* secondary — never alongside yellow */
+    --fg:        #003F5F;   /* body text on white */
+    --fg-muted:  #5A6B78;   /* captions */
+
+    /* Type — 1.333 modular scale, base 20 px */
+    --t-xl:      128px;
+    --t-display: 96px;
+    --t-h1:      64px;
+    --t-h2:      48px;
+    --t-h3:      36px;
+    --t-body:    28px;
+    --t-caption: 20px;
+    --t-meta:    16px;
+    --font:      'Mulish', sans-serif;
+
+    /* Spacing — 8pt grid */
+    --s96:  96px;   /* outer margin */
+    --s64:  64px;
+    --s48:  48px;
+    --s32:  32px;
+    --s24:  24px;
+    --s16:  16px;
+    --s8:    8px;
+
+    /* Shape */
+    --radius: 0px;  /* Vistage signature: squared */
+  }
+
+  /* ─── Slide engine ───────────────────────────────────────────── */
+  html, body {
+    width: 100%;
+    height: 100%;
+    font-family: var(--font);
+    background: #1a1a1a;
+    overflow: hidden;
+  }
+
+  .deck {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ─── Wordmark (every slide, bottom-left) ────────────────────── */
+  .wordmark {
+    position: absolute;
+    bottom: var(--s48);
+    left: var(--s96);
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    z-index: 10;
+  }
+
+  .wordmark-square {
+    width: 12px;
+    height: 12px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .wordmark-text {
+    font-family: var(--font);
+    font-size: var(--t-meta);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+
+  .wordmark--light .wordmark-text { color: var(--navy); }
+  .wordmark--dark  .wordmark-text { color: var(--white); }
+
+  /* ─── Slide counter ──────────────────────────────────────────── */
+  .slide-count {
+    position: absolute;
+    bottom: var(--s48);
+    right: var(--s96);
+    font-size: var(--t-meta);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    opacity: 0.45;
+    z-index: 10;
+  }
+
+  /* ─── Navigation ─────────────────────────────────────────────── */
+  .nav-btn {
+    position: fixed;
+    bottom: 50%;
+    transform: translateY(50%);
+    background: rgba(255,255,255,0.12);
+    border: none;
+    cursor: pointer;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    transition: background 0.15s;
+    border-radius: 0;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.22); }
+  .nav-btn svg { width: 20px; height: 20px; }
+  #btn-prev { left: 16px; }
+  #btn-next { right: 16px; }
+
+  /* ─── S1: Hero ───────────────────────────────────────────────── */
+  #s1 {
+    background: var(--navy);
+    padding: var(--s96);
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+
+  .s1-bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('vistage-hero.png');
+    background-size: cover;
+    background-position: center right;
+    z-index: 0;
+  }
+
+  .s1-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      45deg,
+      rgba(0,63,95,0.96) 0%,
+      rgba(0,63,95,0.86) 32%,
+      rgba(0,63,95,0.50) 62%,
+      rgba(0,63,95,0.28) 100%
+    );
+    z-index: 1;
+  }
+
+  .s1-headline, .s1-sub {
+    position: relative;
+    z-index: 2;
+  }
+
+  .s1-accent-block {
+    position: absolute;
+    top: var(--s96);
+    left: var(--s96);
+    width: 48px;
+    height: 4px;
+    background: var(--accent);
+    z-index: 2;
+  }
+
+  .s1-headline {
+    font-size: var(--t-h1);
+    font-weight: 800;
+    color: var(--white);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    max-width: 720px;
+    margin-bottom: var(--s32);
+    text-shadow: 0 2px 24px rgba(0,0,0,0.3);
+  }
+
+  .s1-headline em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  .s1-sub {
+    font-size: var(--t-caption);
+    font-weight: 500;
+    color: rgba(255,255,255,0.75);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: var(--s96);
+  }
+
+  /* ─── S2: The Problem ────────────────────────────────────────── */
+  #s2 {
+    background: var(--white);
+    padding: 0;
+    display: grid;
+    grid-template-columns: 38fr 62fr;
+    align-items: stretch;
+  }
+
+  .s2-text-col {
+    padding: var(--s96);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .s2-image-col {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .s2-image-col img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: right center;
+    display: block;
+  }
+
+  .s2-eyebrow {
+    font-size: var(--t-caption);
+    font-weight: 700;
+    color: var(--fg-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: var(--s24);
+  }
+
+  .s2-headline {
+    font-size: var(--t-h1);
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-bottom: var(--s64);
+    max-width: 700px;
+  }
+
+  .s2-stat-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s32);
+    max-width: 640px;
+  }
+
+  .s2-accent-line {
+    width: 4px;
+    height: 80px;
+    background: var(--accent);
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+
+  .s2-stat-text {
+    font-size: var(--t-body);
+    font-weight: 400;
+    color: var(--fg);
+    line-height: 1.5;
+  }
+
+  .s2-stat-text strong {
+    font-weight: 800;
+    color: var(--navy);
+  }
+
+  .s2-source {
+    margin-top: var(--s16);
+    font-size: var(--t-meta);
+    color: var(--fg-muted);
+    opacity: 0.7;
+  }
+
+  /* ─── S3: The Model ──────────────────────────────────────────── */
+  #s3 {
+    background: var(--white);
+    padding: var(--s96);
+    justify-content: center;
+  }
+
+  .s3-eyebrow {
+    font-size: var(--t-caption);
+    font-weight: 700;
+    color: var(--fg-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: var(--s24);
+  }
+
+  .s3-headline {
+    font-size: var(--t-h2);
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin-bottom: var(--s48);
+  }
+
+  .s3-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--s32);
+    max-width: 1440px;
+  }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: var(--s48);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s24);
+    border-top: 4px solid var(--navy);
+    position: relative;
+  }
+
+  .card-icon {
+    width: 48px;
+    height: 48px;
+    color: var(--navy);
+  }
+
+  .card-title {
+    font-size: var(--t-h3);
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+
+  .card-body {
+    font-size: var(--t-caption);
+    font-weight: 400;
+    color: var(--fg);
+    line-height: 1.5;
+  }
+
+  /* ─── S4: Outcomes (Big Stat) ────────────────────────────────── */
+  #s4 {
+    background: var(--navy);
+    padding: var(--s96);
+    justify-content: center;
+  }
+
+  .s4-eyebrow {
+    font-size: var(--t-caption);
+    font-weight: 700;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: var(--s32);
+  }
+
+  .s4-stat-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s8);
+  }
+
+  .s4-number {
+    font-size: var(--t-xl);
+    font-weight: 900;
+    color: var(--white);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s16);
+  }
+
+  .s4-number-unit {
+    font-size: var(--t-h1);
+    font-weight: 800;
+    color: var(--white);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    padding-bottom: 8px;
+  }
+
+  .s4-accent-bar {
+    width: 96px;
+    height: 6px;
+    background: var(--accent);
+    margin-top: var(--s16);
+    margin-bottom: var(--s32);
+  }
+
+  .s4-caption {
+    font-size: var(--t-body);
+    font-weight: 400;
+    color: rgba(255,255,255,0.75);
+    line-height: 1.5;
+    max-width: 560px;
+  }
+
+  .s4-caption strong {
+    color: var(--white);
+    font-weight: 700;
+  }
+
+  /* ─── S5: Quote ──────────────────────────────────────────────── */
+  #s5 {
+    background: var(--white);
+    padding: var(--s96);
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .s5-quote-mark {
+    font-size: 160px;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 0.6;
+    margin-bottom: var(--s32);
+    letter-spacing: -0.04em;
+    display: block;
+  }
+
+  .s5-quote {
+    font-size: var(--t-h2);
+    font-weight: 700;
+    font-style: italic;
+    color: var(--navy);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    max-width: 1000px;
+    margin-bottom: var(--s48);
+  }
+
+  .s5-attribution {
+    display: flex;
+    align-items: center;
+    gap: var(--s16);
+  }
+
+  .s5-attr-line {
+    width: 32px;
+    height: 2px;
+    background: var(--navy);
+  }
+
+  .s5-attr-text {
+    font-size: var(--t-caption);
+    font-weight: 600;
+    color: var(--fg);
+    letter-spacing: 0.02em;
+  }
+
+  .s5-attr-role {
+    font-size: var(--t-meta);
+    font-weight: 400;
+    color: var(--fg-muted);
+    margin-top: 4px;
+  }
+
+  /* ─── S6: CTA ────────────────────────────────────────────────── */
+  #s6 {
+    background: var(--navy);
+    padding: var(--s96);
+    justify-content: center;
+  }
+
+  .s6-headline {
+    font-size: var(--t-h1);
+    font-weight: 800;
+    color: var(--white);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-bottom: var(--s16);
+    max-width: 720px;
+  }
+
+  .s6-sub {
+    font-size: var(--t-body);
+    font-weight: 400;
+    color: rgba(255,255,255,0.65);
+    line-height: 1.5;
+    margin-bottom: var(--s64);
+    max-width: 560px;
+  }
+
+  .cta-btn {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--navy);
+    font-family: var(--font);
+    font-size: var(--t-caption);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: var(--s24) var(--s48);
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s;
+    line-height: 1;
+  }
+
+  .cta-btn:hover { background: #EDC11C; }
+
+  /* ─── Progress bar ───────────────────────────────────────────── */
+  .progress {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--accent);
+    transition: width 0.25s ease;
+    z-index: 200;
+  }
+
+  /* ─── Keyboard hint ──────────────────────────────────────────── */
+  .hint {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font);
+    font-size: 13px;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    z-index: 200;
+    transition: opacity 1s ease;
+  }
+
+  .hint.fade { opacity: 0; }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+  <!-- ── SLIDE 1: HERO ─────────────────────────────────────────── -->
+  <section class="slide active" id="s1" aria-label="Slide 1 of 6: Hero">
+    <div class="s1-bg" role="img" aria-label="Senior executive in conversation"></div>
+    <div class="s1-scrim"></div>
+    <div class="s1-accent-block"></div>
+
+    <h1 class="s1-headline">
+      Where leaders<br><em>learn and grow.</em>
+    </h1>
+    <p class="s1-sub">Why peer advisory works</p>
+
+    <!-- Wordmark -->
+    <div class="wordmark wordmark--dark">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:rgba(255,255,255,0.55)">1 / 6</span>
+  </section>
+
+  <!-- ── SLIDE 2: THE PROBLEM ──────────────────────────────────── -->
+  <section class="slide" id="s2" aria-label="Slide 2 of 6: The problem">
+    <div class="s2-text-col">
+      <p class="s2-eyebrow">The challenge</p>
+      <h2 class="s2-headline">It's lonely at the top.</h2>
+
+      <div class="s2-stat-row">
+        <div class="s2-accent-line"></div>
+        <div>
+          <p class="s2-stat-text">
+            <strong>61% of executives</strong> say isolation negatively affects their decision-making.
+          </p>
+          <p class="s2-source">HBR · "The Loneliness of Leadership" · 2023</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="s2-image-col">
+      <img src="vistage-loneliness.png" alt="Executive looking out office window at dusk">
+    </div>
+
+    <div class="wordmark wordmark--light">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:rgba(255,255,255,0.65)">2 / 6</span>
+  </section>
+
+  <!-- ── SLIDE 3: THE MODEL ────────────────────────────────────── -->
+  <section class="slide" id="s3" aria-label="Slide 3 of 6: The model">
+    <p class="s3-eyebrow">The Vistage model</p>
+    <h2 class="s3-headline">Three forces, one room.</h2>
+
+    <div class="s3-cards">
+      <!-- Card 1 -->
+      <div class="card">
+        <svg class="card-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="16" cy="16" r="7" stroke="#003F5F" stroke-width="2.5"/>
+          <circle cx="32" cy="16" r="7" stroke="#003F5F" stroke-width="2.5"/>
+          <path d="M4 40c0-6.627 5.373-12 12-12h16c6.627 0 12 5.373 12 12" stroke="#003F5F" stroke-width="2.5" stroke-linecap="square"/>
+        </svg>
+        <h3 class="card-title">Peer Group</h3>
+        <p class="card-body">10–16 non-competing CEOs in a confidential monthly forum. Shared candor, zero agenda conflict.</p>
+      </div>
+      <!-- Card 2 -->
+      <div class="card">
+        <svg class="card-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="24" cy="16" r="9" stroke="#003F5F" stroke-width="2.5"/>
+          <path d="M8 44c0-8.837 7.163-16 16-16s16 7.163 16 16" stroke="#003F5F" stroke-width="2.5" stroke-linecap="square"/>
+          <path d="M32 10l4-4m0 0l4-4m-4 4l4 4m-4-4H28" stroke="#003F5F" stroke-width="2" stroke-linecap="square"/>
+        </svg>
+        <h3 class="card-title">Chair Coach</h3>
+        <p class="card-body">A seasoned executive who facilitates your group and coaches you 1:1. Accountability without hierarchy.</p>
+      </div>
+      <!-- Card 3 -->
+      <div class="card">
+        <svg class="card-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="6" y="6" width="36" height="28" rx="0" stroke="#003F5F" stroke-width="2.5"/>
+          <path d="M16 42h16M24 34v8" stroke="#003F5F" stroke-width="2.5" stroke-linecap="square"/>
+          <path d="M18 20l4 4 8-8" stroke="#003F5F" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"/>
+        </svg>
+        <h3 class="card-title">Expert Speakers</h3>
+        <p class="card-body">Curated thought leaders on strategy, AI, talent, and markets — delivered directly to your group.</p>
+      </div>
+    </div>
+
+    <div class="wordmark wordmark--light">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:var(--fg-muted)">3 / 6</span>
+  </section>
+
+  <!-- ── SLIDE 4: OUTCOMES (Big stat) ─────────────────────────── -->
+  <section class="slide" id="s4" aria-label="Slide 4 of 6: Outcomes">
+    <p class="s4-eyebrow">The outcome</p>
+
+    <div class="s4-stat-block">
+      <div class="s4-number">
+        21<span class="s4-number-unit">+ years</span>
+      </div>
+      <div class="s4-accent-bar"></div>
+      <p class="s4-caption">
+        Average Vistage member tenure — compared to<br>
+        <strong>less than 5 years</strong> for non-members in comparable companies.
+      </p>
+    </div>
+
+    <div class="wordmark wordmark--dark">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:rgba(255,255,255,0.35)">4 / 6</span>
+  </section>
+
+  <!-- ── SLIDE 5: MEMBER QUOTE ─────────────────────────────────── -->
+  <section class="slide" id="s5" aria-label="Slide 5 of 6: Member quote">
+    <span class="s5-quote-mark" aria-hidden="true">"</span>
+
+    <blockquote class="s5-quote">
+      My Vistage group is the one place I can be completely honest about what's keeping me up at night.
+    </blockquote>
+
+    <div class="s5-attribution">
+      <div class="s5-attr-line"></div>
+      <div>
+        <p class="s5-attr-text">Sarah M., CEO</p>
+        <p class="s5-attr-role">Manufacturing · Vistage member since 2009</p>
+      </div>
+    </div>
+
+    <div class="wordmark wordmark--light">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:var(--fg-muted)">5 / 6</span>
+  </section>
+
+  <!-- ── SLIDE 6: CTA ──────────────────────────────────────────── -->
+  <section class="slide" id="s6" aria-label="Slide 6 of 6: CTA">
+    <h2 class="s6-headline">Lead better.<br>Together.</h2>
+    <p class="s6-sub">Join 45,000+ CEOs who make better decisions, faster — with Vistage.</p>
+    <a href="https://www.vistage.com/membership/member-application/" class="cta-btn">Explore Membership</a>
+
+    <div class="wordmark wordmark--dark">
+      <span class="wordmark-square"></span>
+      <span class="wordmark-text">Vistage</span>
+    </div>
+    <span class="slide-count" style="color:rgba(255,255,255,0.35)">6 / 6</span>
+  </section>
+
+</div><!-- /deck -->
+
+<!-- ── Progress + hint ──────────────────────────────────────────── -->
+<div class="progress" id="progress"></div>
+<p class="hint" id="hint">← → arrow keys or click to navigate</p>
+
+<!-- ── Navigation arrows ─────────────────────────────────────────── -->
+<button class="nav-btn" id="btn-prev" aria-label="Previous slide">
+  <svg viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="2" stroke-linecap="square">
+    <path d="M13 4l-6 6 6 6"/>
+  </svg>
+</button>
+<button class="nav-btn" id="btn-next" aria-label="Next slide">
+  <svg viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="2" stroke-linecap="square">
+    <path d="M7 4l6 6-6 6"/>
+  </svg>
+</button>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const progress = document.getElementById('progress');
+  const hint = document.getElementById('hint');
+  let current = 0;
+  let hintTimer;
+
+  function go(n) {
+    slides[current].classList.remove('active');
+    current = Math.max(0, Math.min(slides.length - 1, n));
+    slides[current].classList.add('active');
+    progress.style.width = ((current + 1) / slides.length * 100) + '%';
+  }
+
+  function next() { go(current + 1); }
+  function prev() { go(current - 1); }
+
+  document.getElementById('btn-next').addEventListener('click', next);
+  document.getElementById('btn-prev').addEventListener('click', prev);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   { e.preventDefault(); prev(); }
+  });
+
+  /* Touch / swipe */
+  let tx = 0;
+  document.addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend',   function (e) {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 48) { dx < 0 ? next() : prev(); }
+  }, { passive: true });
+
+  /* Fade out the hint after 3 s */
+  hintTimer = setTimeout(function () { hint.classList.add('fade'); }, 3000);
+
+  /* Init */
+  go(0);
+})();
+</script>
+</body>
+</html>
